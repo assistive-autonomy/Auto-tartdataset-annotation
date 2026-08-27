@@ -1,7 +1,3 @@
-# List of input MCAP files. They are processed and uploaded in this order.
+# One absolute input MCAP path per line. Bags are processed in this order.
 /mnt/data/INPUT_BAGS/example_0.mcap
 /mnt/data/INPUT_BAGS/example_1.mcap
-
-
-# Every input gets its own result directory directly below this directory.
-output_root: "/mnt/data/OUTPUT"

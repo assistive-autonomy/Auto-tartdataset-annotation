@@ -1,9 +1,12 @@
 # Automatic TartanDataset annotation
 
-Prerequisite: your account has Docker access, the shared images are installed,
-and the input MCAPs are readable below `/mnt/data`.
+Processes each listed MCAP through FAST_LIO, association, BEVFusion, tracking,
+and Segments.ai upload. A failed bag is logged and the batch continues.
 
-## One-time setup
+Prerequisites: Docker access, the shared pipeline images, and readable input
+bags below `/mnt/data`.
+
+## One-time user setup
 
 ```bash
 git clone git@github.com:assistive-autonomy/Auto-tartdataset-annotation.git
@@ -11,27 +14,56 @@ cd Auto-tartdataset-annotation
 ./setup.sh
 ```
 
-The setup asks for the Segments.ai organization, dataset, output directory, and
-API key. The key is stored at `$HOME/segments_ai_api_key` with mode `600`.
-It opens `bags_lists.txt`; replace only the example MCAP lines.
+`setup.sh` checks Docker and the five existing images, then securely creates
+`$HOME/segments_ai_api_key`, prompting only when the key is missing. It never
+builds, rebuilds, or downloads images.
 
-## Check and run
+## Prepare each batch
 
-```bash
-./run_all.sh --check
+Edit `bags_lists.txt`. Put one absolute input MCAP path on each line, in the
+required processing order:
 
-session="annotation_$(id -un)_$(date -u +%Y%m%dT%H%M%SZ)"
-tmux new-session -d -s "$session" -c "$PWD"
-tmux send-keys -t "$session":0.0 './run_all.sh; rc=$?; echo "Pipeline finished with exit code: $rc"; exec bash' C-m
-tmux attach -t "$session"
+```text
+/mnt/data/input/bag_0.mcap
+/mnt/data/input/bag_1.mcap
 ```
 
-Detach with `Ctrl+B`, then `D`. After reconnecting:
+`segments_upload.yaml` is the shared upload profile. It already defines
+`UniversityofEdinburgh`, four LiDARs, eight cameras, taxonomy, and upload
+settings. It contains no API key, dataset, or output-directory setting and
+normally requires no editing.
+
+## Run
+
+Start an attached tmux session so the two prompts are visible:
+
+```bash
+session="annotation_$(date -u +%Y%m%dT%H%M%SZ)"
+tmux new-session -s "$session" -c "$PWD" \
+  './run_all.sh; rc=$?; echo "Pipeline finished with exit code: $rc"; exec bash'
+```
+
+Enter only:
+
+1. The Segments.ai dataset, for example `segment_samples_test_03_pre-labelled`.
+2. The output directory, for example `/mnt/data/run_all_outputs/my_batch`.
+
+The suffix `_pre-labelled` is added exactly once. A missing output directory is
+created automatically; an existing directory must be writable by the current
+user. Normal runs reuse the existing images and never rebuild them. Detach with
+`Ctrl+B`, then `D`; reconnect with:
 
 ```bash
 tmux ls
 tmux attach -t SESSION_NAME
 ```
 
-Results and `run_all_logs/<run-id>/summary.tsv` are below the configured output
-directory. A failed bag is logged and the next bag continues.
+Optional preflight without processing or uploading (it asks for the same two
+values):
+
+```bash
+./run_all.sh --check
+```
+
+Results, logs, and `run_all_logs/<run-id>/summary.tsv` are below the selected
+output directory.

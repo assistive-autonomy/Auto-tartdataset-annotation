@@ -41,6 +41,8 @@ readonly DOCKER_SOCKET=/var/run/docker.sock
 readonly HELPER=/opt/run_all/run_all_helper.py
 readonly DATA_ROOT=/mnt/data
 readonly HOST_API_KEY_FILE="${RUN_ALL_HOST_API_KEY_FILE:-}"
+readonly REQUESTED_DATASET="${RUN_ALL_DATASET:-}"
+readonly REQUESTED_OUTPUT_ROOT="${RUN_ALL_OUTPUT_ROOT:-}"
 readonly FAST_LIO_IMAGE="${RUN_ALL_FAST_LIO_IMAGE:-run-all-fast-lio:local}"
 readonly OFFLINE_ADAS_IMAGE="${RUN_ALL_OFFLINE_ADAS_IMAGE:-run-all-offline-adas-ros-jazzy:local}"
 readonly BEVFUSION_IMAGE="${RUN_ALL_BEVFUSION_IMAGE:-run-all-bevfusion-a100:local}"
@@ -62,6 +64,13 @@ done
   fail "RUN_ALL_HOST_API_KEY_FILE must contain the key's absolute host path"
 [[ "${HOST_API_KEY_FILE}" != *:* && "${HOST_API_KEY_FILE}" != *$'\n'* ]] || \
   fail "API-key host path contains an unsupported character"
+[[ -n "${REQUESTED_DATASET}" && "${REQUESTED_DATASET}" != *'/'* && \
+   "${REQUESTED_DATASET}" != *$'\n'* && "${REQUESTED_DATASET}" != *$'\r'* ]] || \
+  fail "RUN_ALL_DATASET must be a non-empty dataset name without '/'"
+[[ "${REQUESTED_OUTPUT_ROOT}" == "${DATA_ROOT}/"* && \
+   "${REQUESTED_OUTPUT_ROOT}" != *:* && "${REQUESTED_OUTPUT_ROOT}" != *,* && \
+   "${REQUESTED_OUTPUT_ROOT}" != *$'\n'* && "${REQUESTED_OUTPUT_ROOT}" != *$'\r'* ]] || \
+  fail "RUN_ALL_OUTPUT_ROOT must be strictly below ${DATA_ROOT}"
 [[ -d "${DATA_ROOT}" && -r "${DATA_ROOT}" ]] || fail "identity-mounted data root is unavailable: ${DATA_ROOT}"
 [[ "${DATA_ROOT}" == /* && "${DATA_ROOT}" != / ]] || fail "RUN_ALL_DATA_ROOT must be an absolute non-root path"
 [[ -S "${DOCKER_SOCKET}" && -r "${DOCKER_SOCKET}" && -w "${DOCKER_SOCKET}" ]] || \
@@ -133,6 +142,8 @@ readonly TEMP_EFFECTIVE_CONFIG="${TEMPORARY_ROOT}/segments_upload.effective.yaml
 python3 "${HELPER}" prepare \
   --bags-list "${BAGS_LIST}" \
   --segments-config "${SOURCE_SEGMENTS_CONFIG}" \
+  --dataset "${REQUESTED_DATASET}" \
+  --output-root "${REQUESTED_OUTPUT_ROOT}" \
   --effective-config "${TEMP_EFFECTIVE_CONFIG}" \
   --manifest "${MANIFEST}"
 
@@ -149,6 +160,11 @@ ITEM_COUNT=${MANIFEST_FIELDS[5]}
 [[ "${ITEM_COUNT}" =~ ^[1-9][0-9]*$ ]] || fail "invalid manifest item count"
 (( ${#MANIFEST_FIELDS[@]} == 6 + ITEM_COUNT * 6 )) || fail "manifest field count is inconsistent"
 readonly OUTPUT_ROOT ORGANIZATION DATASET DATASET_ID DATASET_KEY ITEM_COUNT
+
+[[ "${OUTPUT_ROOT}" == "${REQUESTED_OUTPUT_ROOT}" ]] || \
+  fail "effective output root does not match the requested output root"
+[[ "${DATASET}" == "${REQUESTED_DATASET}" ]] || \
+  fail "effective dataset does not match the requested dataset"
 
 path_is_below_data_root "${OUTPUT_ROOT}" || \
   fail "output_root must be strictly below the identity-mounted data root ${DATA_ROOT}: ${OUTPUT_ROOT}"

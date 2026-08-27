@@ -1,10 +1,6 @@
 segments_ai:
-  # The portable launcher overrides this with each user's read-only mode-600
-  # key mount. Never put an API key or a machine-local home path in this YAML.
-  api_key_file: "/run/secrets/segments_ai_api_key"
-  organization: "YOUR_SEGMENTS_ORGANIZATION"
-  # run_all.sh appends _pre-labelled exactly once if it is omitted here.
-  dataset: "YOUR_DATASET_pre-labelled"
+  # Shared profile values. run_all.sh asks for the dataset at run time.
+  organization: "UniversityofEdinburgh"
   task_type: "multisensor-sequence"
   format_version: "0.2"
   enable_3d_cuboid_rotation: true
@@ -14,8 +10,6 @@ segments_ai:
     Automatically generated multisensor pre-labels.
 
 rosbag:
-  # This is synchronized automatically with output_root in bags_lists.txt.
-  root: "/mnt/data/OUTPUT"
   bag_glob: "*_fastlio_associated_bev_tracked"
   association_topic: "/multi_lidar_cam_association/groups"
   tracking_boxes_topic: "/bevfusion/tracks"

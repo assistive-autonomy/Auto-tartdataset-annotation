@@ -28,6 +28,10 @@ import yaml
 
 DATASET_SUFFIX = "_pre-labelled"
 FINAL_BAG_SUFFIX = "_fastlio_associated_bev_tracked"
+SEGMENTS_ORGANIZATION = "UniversityofEdinburgh"
+# This exists only in the generated effective config. Docker supplies the
+# read-only file at this path inside each ephemeral uploader container.
+CONTAINER_API_KEY_FILE = "/run/secrets/segments_ai_api_key"
 
 
 def _atomic_write(path: Path, data: bytes, mode: int | None = None) -> None:
@@ -76,7 +80,9 @@ def _normalized_dataset_name(value: Any) -> str:
     return f"{name}{DATASET_SUFFIX}"
 
 
-def _parse_workflow(path: Path) -> tuple[Path, list[dict[str, Any]]]:
+def _parse_workflow(
+    path: Path, output_root_override: str | None = None
+) -> tuple[Path, list[dict[str, Any]]]:
     output_root_value: str | None = None
     raw_inputs: list[tuple[int, str]] = []
     with path.open(encoding="utf-8") as stream:
@@ -85,6 +91,11 @@ def _parse_workflow(path: Path) -> tuple[Path, list[dict[str, Any]]]:
             if not line or line.startswith("#"):
                 continue
             if line.startswith("output_root:"):
+                if output_root_override is not None:
+                    raise ValueError(
+                        f"{path}:{line_number}: remove output_root; "
+                        "run_all.sh asks for it at run time"
+                    )
                 if output_root_value is not None:
                     raise ValueError(f"{path}:{line_number}: duplicate output_root")
                 directive = yaml.safe_load(line)
@@ -101,6 +112,8 @@ def _parse_workflow(path: Path) -> tuple[Path, list[dict[str, Any]]]:
                 continue
             raw_inputs.append((line_number, line))
 
+    if output_root_override is not None:
+        output_root_value = str(output_root_override).strip()
     if output_root_value is None:
         raise ValueError(f"{path}: missing output_root directive")
     if not raw_inputs:
@@ -178,21 +191,29 @@ def _parse_workflow(path: Path) -> tuple[Path, list[dict[str, Any]]]:
 def prepare(args: argparse.Namespace) -> None:
     bags_list = args.bags_list.resolve(strict=True)
     source_config = args.segments_config.resolve(strict=True)
-    output_root, items = _parse_workflow(bags_list)
+    output_root, items = _parse_workflow(
+        bags_list, getattr(args, "output_root", None)
+    )
     config = _load_yaml_mapping(source_config)
     segments_ai = config.get("segments_ai")
     rosbag = config.get("rosbag")
     if not isinstance(segments_ai, dict) or not isinstance(rosbag, dict):
         raise ValueError("segments_upload.yaml requires segments_ai and rosbag mappings")
     organization = segments_ai.get("organization")
-    if not isinstance(organization, str) or not organization.strip():
-        raise ValueError("segments_ai.organization must be a non-empty string")
-    organization = organization.strip()
-    dataset = _normalized_dataset_name(segments_ai.get("dataset"))
+    if organization != SEGMENTS_ORGANIZATION:
+        raise ValueError(
+            "segments_ai.organization must remain "
+            f"{SEGMENTS_ORGANIZATION!r}"
+        )
+    dataset_value = getattr(args, "dataset", None)
+    if dataset_value is None:
+        dataset_value = segments_ai.get("dataset")
+    dataset = _normalized_dataset_name(dataset_value)
     if "/" in organization or "/" in dataset:
         raise ValueError("Segments.ai organization and dataset cannot contain '/'")
     segments_ai["organization"] = organization
     segments_ai["dataset"] = dataset
+    segments_ai["api_key_file"] = CONTAINER_API_KEY_FILE
     segments_ai["create_dataset"] = True
     rosbag["root"] = str(output_root)
     pattern = rosbag.get("bag_glob")
@@ -519,6 +540,8 @@ def build_parser() -> argparse.ArgumentParser:
     command = subparsers.add_parser("prepare", allow_abbrev=False)
     command.add_argument("--bags-list", type=Path, required=True)
     command.add_argument("--segments-config", type=Path, required=True)
+    command.add_argument("--dataset")
+    command.add_argument("--output-root")
     command.add_argument("--annotation-list", type=Path)
     command.add_argument("--wrapper-config", type=Path)
     command.add_argument("--effective-config", type=Path)

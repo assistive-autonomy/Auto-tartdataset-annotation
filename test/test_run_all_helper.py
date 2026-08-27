@@ -29,8 +29,7 @@ class TestPreparation(unittest.TestCase):
         self.output_root = self.root / "output"
         self.bags_list = self.root / "bags_lists.txt"
         self.bags_list.write_text(
-            f"# inputs\n{self.input_bag}\n\n"
-            f'output_root: "{self.output_root}"\n',
+            f"# inputs\n{self.input_bag}\n",
             encoding="utf-8",
         )
         self.source_config = self.root / "segments_upload.yaml"
@@ -38,11 +37,9 @@ class TestPreparation(unittest.TestCase):
             yaml.safe_dump(
                 {
                     "segments_ai": {
-                        "organization": "test-owner",
-                        "dataset": "test-data_pre-labelled_pre-labelled",
+                        "organization": "UniversityofEdinburgh",
                     },
                     "rosbag": {
-                        "root": "/wrong",
                         "bag_glob": "*_fastlio_associated_bev_tracked",
                     },
                 },
@@ -65,6 +62,8 @@ class TestPreparation(unittest.TestCase):
             segments_config=self.source_config,
             annotation_list=self.annotation_target,
             wrapper_config=self.wrapper_target,
+            dataset="test-data_pre-labelled_pre-labelled",
+            output_root=str(self.output_root),
             manifest=self.manifest,
         )
 
@@ -79,9 +78,16 @@ class TestPreparation(unittest.TestCase):
             effective["segments_ai"]["dataset"], "test-data_pre-labelled"
         )
         self.assertTrue(effective["segments_ai"]["create_dataset"])
+        self.assertEqual(
+            effective["segments_ai"]["api_key_file"],
+            "/run/secrets/segments_ai_api_key",
+        )
         self.assertEqual(effective["rosbag"]["root"], str(self.output_root))
         manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
-        self.assertEqual(manifest["dataset_id"], "test-owner/test-data_pre-labelled")
+        self.assertEqual(
+            manifest["dataset_id"],
+            "UniversityofEdinburgh/test-data_pre-labelled",
+        )
         self.assertEqual(
             manifest["items"][0]["sample_name"],
             "example_7_fastlio_associated_bev_tracked",
@@ -96,6 +102,8 @@ class TestPreparation(unittest.TestCase):
             annotation_list=None,
             wrapper_config=None,
             effective_config=effective_path,
+            dataset="test-data_pre-labelled_pre-labelled",
+            output_root=str(self.output_root),
             manifest=self.manifest,
         )
 
@@ -106,6 +114,14 @@ class TestPreparation(unittest.TestCase):
         self.assertEqual(
             effective["segments_ai"]["dataset"], "test-data_pre-labelled"
         )
+        self.assertEqual(
+            effective["segments_ai"]["api_key_file"],
+            "/run/secrets/segments_ai_api_key",
+        )
+        source = yaml.safe_load(self.source_config.read_text(encoding="utf-8"))
+        self.assertNotIn("dataset", source["segments_ai"])
+        self.assertNotIn("api_key_file", source["segments_ai"])
+        self.assertNotIn("root", source["rosbag"])
         self.assertEqual(self.annotation_target.read_text(), "old-list\n")
         self.assertEqual(self.wrapper_target.read_text(), "old: config\n")
         self.assertEqual(effective_path.stat().st_mode & 0o777, 0o600)
@@ -113,8 +129,7 @@ class TestPreparation(unittest.TestCase):
     def test_missing_input_is_an_item_failure_not_a_batch_parse_failure(self) -> None:
         missing = self.input_directory / "missing_8.mcap"
         self.bags_list.write_text(
-            f"{self.input_bag}\n{missing}\n"
-            f'output_root: "{self.output_root}"\n',
+            f"{self.input_bag}\n{missing}\n",
             encoding="utf-8",
         )
 
@@ -130,8 +145,7 @@ class TestPreparation(unittest.TestCase):
         duplicate = other / self.input_bag.name
         duplicate.write_bytes(b"mcap")
         self.bags_list.write_text(
-            f"{self.input_bag}\n{duplicate}\n"
-            f'output_root: "{self.output_root}"\n',
+            f"{self.input_bag}\n{duplicate}\n",
             encoding="utf-8",
         )
 
@@ -153,8 +167,7 @@ class TestPreparation(unittest.TestCase):
         hidden.write_bytes(b"mcap")
         reserved.write_bytes(b"mcap")
         self.bags_list.write_text(
-            f"{hidden}\n{reserved}\n"
-            f'output_root: "{self.output_root}"\n',
+            f"{hidden}\n{reserved}\n",
             encoding="utf-8",
         )
 
@@ -163,6 +176,23 @@ class TestPreparation(unittest.TestCase):
         manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
         self.assertIn("may not start", manifest["items"][0]["validation_error"])
         self.assertIn("reserved", manifest["items"][1]["validation_error"])
+
+    def test_runtime_output_rejects_a_legacy_output_directive(self) -> None:
+        self.bags_list.write_text(
+            f'{self.input_bag}\noutput_root: "{self.output_root}"\n',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "remove output_root"):
+            helper.prepare(self._arguments())
+
+    def test_fixed_organization_cannot_be_changed(self) -> None:
+        config = yaml.safe_load(self.source_config.read_text(encoding="utf-8"))
+        config["segments_ai"]["organization"] = "another-owner"
+        self.source_config.write_text(
+            yaml.safe_dump(config, sort_keys=False), encoding="utf-8"
+        )
+        with self.assertRaisesRegex(ValueError, "UniversityofEdinburgh"):
+            helper.prepare(self._arguments())
 
 
 class TestFinalBagValidation(unittest.TestCase):
@@ -282,11 +312,10 @@ class TestPortableLauncher(unittest.TestCase):
         for name in ("run_all.sh", "segments_upload.yaml"):
             shutil.copy2(source / name, exposed / name)
         (exposed / "bags_lists.txt").write_text(
-            "/mnt/data/example.mcap\noutput_root: /mnt/data/output\n",
-            encoding="utf-8",
+            "/mnt/data/example.mcap\n", encoding="utf-8"
         )
 
-        api_key = root / "segments_api_key"
+        api_key = root / "segments_ai_api_key"
         api_key.write_text("private-test-key\n", encoding="utf-8")
         api_key.chmod(0o600)
 
@@ -313,12 +342,19 @@ exit 0
             environment.update(
                 {
                     "PATH": f"{root / 'bin'}:{environment['PATH']}",
-                    "SEGMENTS_AI_API_KEY_FILE": str(api_key),
+                    "HOME": str(root),
                     "FAKE_DOCKER_LOG": str(docker_log),
                 }
             )
             completed = subprocess.run(
-                [str(exposed / "run_all.sh"), "--check"],
+                [
+                    str(exposed / "run_all.sh"),
+                    "--check",
+                    "--dataset",
+                    "test-data_pre-labelled_pre-labelled",
+                    "--output-root",
+                    "/mnt/data/test_data/output",
+                ],
                 cwd=exposed,
                 env=environment,
                 text=True,
@@ -335,6 +371,10 @@ exit 0
             self.assertIn("target=/run/config/bags_lists.txt,readonly", calls)
             self.assertIn("target=/run/config/segments_upload.yaml,readonly", calls)
             self.assertIn("target=/run/secrets/segments_ai_api_key,readonly", calls)
+            self.assertIn("RUN_ALL_DATASET=test-data_pre-labelled", calls)
+            self.assertIn(
+                "RUN_ALL_OUTPUT_ROOT=/mnt/data/test_data/output", calls
+            )
             self.assertIn("source=/mnt/data,target=/mnt/data", calls)
             self.assertIn("source=/var/run/docker.sock,target=/var/run/docker.sock", calls)
             self.assertNotIn("private-test-key", calls)
@@ -354,12 +394,20 @@ exit 0
             environment.update(
                 {
                     "PATH": f"{root / 'bin'}:{environment['PATH']}",
-                    "SEGMENTS_AI_API_KEY_FILE": str(api_key),
+                    "HOME": str(root),
                     "FAKE_DOCKER_LOG": str(docker_log),
                 }
             )
             completed = subprocess.run(
-                [str(exposed / "run_all.sh"), "--rebuild", "--check"],
+                [
+                    str(exposed / "run_all.sh"),
+                    "--rebuild",
+                    "--check",
+                    "--dataset",
+                    "test-data",
+                    "--output-root",
+                    "/mnt/data/test_data/output",
+                ],
                 cwd=exposed,
                 env=environment,
                 text=True,
@@ -370,6 +418,98 @@ exit 0
             )
             self.assertEqual(completed.returncode, 0, completed.stdout)
             self.assertTrue(marker.is_file())
+
+    def test_noninteractive_run_requires_the_two_batch_values(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            exposed, _api_key, docker_log = self._fixture(root)
+            environment = os.environ.copy()
+            environment.update(
+                {
+                    "PATH": f"{root / 'bin'}:{environment['PATH']}",
+                    "HOME": str(root),
+                    "FAKE_DOCKER_LOG": str(docker_log),
+                }
+            )
+            completed = subprocess.run(
+                [str(exposed / "run_all.sh"), "--check"],
+                cwd=exposed,
+                env=environment,
+                stdin=subprocess.DEVNULL,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                timeout=30,
+                check=False,
+            )
+            self.assertNotEqual(completed.returncode, 0)
+            self.assertIn("Segments.ai dataset is required", completed.stdout)
+
+
+class TestOneTimeSetup(unittest.TestCase):
+    def test_reuses_home_key_without_building_or_changing_batch_configs(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = Path(__file__).resolve().parents[1]
+            exposed = root / "checkout"
+            exposed.mkdir()
+            for name in ("setup.sh", "bags_lists.txt", "segments_upload.yaml"):
+                shutil.copy2(source / name, exposed / name)
+            original_bags = (exposed / "bags_lists.txt").read_bytes()
+            original_segments = (exposed / "segments_upload.yaml").read_bytes()
+
+            home = root / "home"
+            home.mkdir()
+            api_key = home / "segments_ai_api_key"
+            api_key.write_text("private-test-key\n", encoding="utf-8")
+            api_key.chmod(0o644)
+
+            docker_log = root / "docker.log"
+            fake_bin = root / "bin"
+            fake_bin.mkdir()
+            docker = fake_bin / "docker"
+            docker.write_text(
+                """#!/usr/bin/env bash
+set -eu
+printf '%s\\n' "$*" >> "${FAKE_DOCKER_LOG}"
+exit 0
+""",
+                encoding="utf-8",
+            )
+            docker.chmod(0o755)
+            environment = os.environ.copy()
+            environment.update(
+                {
+                    "PATH": f"{fake_bin}:{environment['PATH']}",
+                    "HOME": str(home),
+                    "FAKE_DOCKER_LOG": str(docker_log),
+                }
+            )
+
+            completed = subprocess.run(
+                [str(exposed / "setup.sh")],
+                cwd=exposed,
+                env=environment,
+                stdin=subprocess.DEVNULL,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                timeout=30,
+                check=False,
+            )
+
+            self.assertEqual(completed.returncode, 0, completed.stdout)
+            self.assertEqual(api_key.read_text(encoding="utf-8"), "private-test-key\n")
+            self.assertEqual(api_key.stat().st_mode & 0o777, 0o600)
+            self.assertEqual((exposed / "bags_lists.txt").read_bytes(), original_bags)
+            self.assertEqual(
+                (exposed / "segments_upload.yaml").read_bytes(), original_segments
+            )
+            calls = docker_log.read_text(encoding="utf-8")
+            self.assertNotIn(" build ", f" {calls} ")
+            self.assertNotIn(" pull ", f" {calls} ")
+            self.assertNotIn(" run ", f" {calls} ")
+            self.assertEqual(calls.count("image inspect"), 5)
 
 
 if __name__ == "__main__":
