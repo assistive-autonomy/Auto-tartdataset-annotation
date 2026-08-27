@@ -1,89 +1,67 @@
-# Run_All portable workflow
+# Run_All
 
-`Run_All` processes and uploads each listed bag before continuing to the next:
+Runs each listed MCAP through FAST_LIO, association, BEVFusion, tracking, and
+Segments.ai upload. A failed bag is logged and the next bag continues.
 
-```text
-FAST_LIO -> sensor association -> BEVFusion -> tracking -> Segments.ai
-```
+## 1. Administrator: one time
 
-The portable runtime does not mount or modify anyone's source checkout. It uses
-five shared Docker images:
-
-- `run-all-orchestrator:local`
-- `run-all-fast-lio:local`
-- `run-all-offline-adas-ros-jazzy:local`
-- `run-all-bevfusion-a100:local`
-- `run-all-segments-uploader:local`
-
-## One-time maintainer setup
-
-On the EIDF A100 VM, build the image set once from the validated working tree:
+Example user: `alex`.
 
 ```bash
-cd /path/to/Auto-tartdataset-annotation
-./build_images.sh
+sudo usermod -aG docker alex
+sudo install -d -o alex -g "$(id -gn alex)" -m 0700 /mnt/data/run_all_outputs/alex
 ```
 
-This copies only an explicit allowlist into temporary build contexts. It does
-not reset or edit a repository, include local YAML/env/API keys, or regenerate
-TensorRT plans. The existing A100 plans are copied into a small derivative
-runtime image. All users of the same Docker daemon can reuse these images.
+Alex must log out and back in once.
 
-## Run as any Docker-group user
-
-Clone or copy this repository to a shared location, then each user needs only:
-
-1. Edit `bags_lists.txt` and its `output_root`.
-2. Edit `segments_upload.yaml` for their organization/dataset.
-3. Create their own key file:
+## 2. Alex: one time
 
 ```bash
-printf '%s\n' 'THE_USERS_SEGMENTS_KEY' > "$HOME/segments_ai_api_key"
+cp -R /mnt/data/Run_All "$HOME/Run_All"
+cd "$HOME/Run_All"
+nano bags_lists.txt
+nano segments_upload.yaml
+```
+
+List the input MCAPs in `bags_lists.txt` and set:
+
+```yaml
+output_root: "/mnt/data/run_all_outputs/alex"
+```
+
+In `segments_upload.yaml`, set the Segments.ai organization and dataset. The
+launcher adds `_pre-labelled` to the dataset name.
+
+Create Alex's private host key without placing it in shell history:
+
+```bash
+read -rsp "Segments.ai API key: " segments_key
+echo
+(umask 077; printf '%s\n' "$segments_key" > "$HOME/segments_ai_api_key")
+unset segments_key
 chmod 600 "$HOME/segments_ai_api_key"
 ```
 
-4. Confirm local access without processing or network writes:
+The API key must be stored at `$HOME/segments_ai_api_key`.
+
+## 3. Check and run
 
 ```bash
+cd "$HOME/Run_All"
 ./run_all.sh --check
+
+session="run_all_$(id -un)_$(date -u +%Y%m%dT%H%M%SZ)"
+tmux new-session -d -s "$session" -c "$PWD"
+tmux send-keys -t "$session":0.0 './run_all.sh; rc=$?; echo "Run_All finished with exit code: $rc"; exec bash' C-m
+tmux attach -t "$session"
 ```
 
-5. Run, preferably in tmux:
+Detach with `Ctrl+B`, then `D`. After reconnecting:
 
 ```bash
-tmux new-session -d -s run_all -c "$PWD"
-tmux send-keys -t run_all:0.0 './run_all.sh; rc=$?; echo "Run_All finished: $rc"' C-m
-tmux attach -t run_all
+tmux ls
+tmux attach -t SESSION_NAME
 ```
 
-Detach with `Ctrl+B`, release, then `D`. A failed bag is recorded and later
-bags are still attempted. Logs and `summary.tsv` are written below
-`<output_root>/run_all_logs/<run-id>/`.
-
-Use a non-default key location with:
-
-```bash
-SEGMENTS_AI_API_KEY_FILE=/secure/path/my_key ./run_all.sh
-```
-
-Images are never built during a normal run. `./run_all.sh --rebuild` is only
-for a maintainer who still has the four source checkouts; it rebuilds the image
-set once and then starts the batch. It never rebuilds TensorRT engines.
-
-## Required host access
-
-The launcher mounts only:
-
-- this folder's `bags_lists.txt` and `segments_upload.yaml`, read-only;
-- the current user's mode-600 API key, read-only;
-- `/mnt/data`, at the identical path, for input/output/cache;
-- `/var/run/docker.sock`, so the orchestrator can start the four worker images.
-
-Every input and `output_root` must be below `/mnt/data`. Docker-group membership
-does not grant ordinary filesystem permissions: the user must be able to read
-the inputs and create files in `output_root`. Use a shared project group and a
-setgid, group-writable output directory when several users share results.
-
-Copying this folder to another path on the same VM is enough after the one-time
-build. Copying it to another VM is not: transfer the five images with a registry
-or `docker save`/`docker load` as well.
+Results and `run_all_logs/<run-id>/summary.tsv` are below `output_root`.
+Normal runs reuse the shared images; do not use `--rebuild`.
