@@ -1,58 +1,28 @@
-# Run_All
+# Automatic TartanDataset annotation
 
-Runs each listed MCAP through FAST_LIO, association, BEVFusion, tracking, and
-Segments.ai upload. A failed bag is logged and the next bag continues.
+Prerequisite: your account has Docker access, the shared images are installed,
+and the input MCAPs are readable below `/mnt/data`.
 
-## 1. Administrator: one time
-
-Example user: `alex`.
+## One-time setup
 
 ```bash
-sudo usermod -aG docker alex
-sudo install -d -o alex -g "$(id -gn alex)" -m 0700 /mnt/data/run_all_outputs/alex
+git clone git@github.com:assistive-autonomy/Auto-tartdataset-annotation.git
+cd Auto-tartdataset-annotation
+./setup.sh
 ```
 
-Alex must log out and back in once.
+The setup asks for the Segments.ai organization, dataset, output directory, and
+API key. The key is stored at `$HOME/segments_ai_api_key` with mode `600`.
+It opens `bags_lists.txt`; replace only the example MCAP lines.
 
-## 2. Alex: one time
+## Check and run
 
 ```bash
-cp -R /mnt/data/Run_All "$HOME/Run_All"
-cd "$HOME/Run_All"
-nano bags_lists.txt
-nano segments_upload.yaml
-```
-
-List the input MCAPs in `bags_lists.txt` and set:
-
-```yaml
-output_root: "/mnt/data/run_all_outputs/alex"
-```
-
-In `segments_upload.yaml`, set the Segments.ai organization and dataset. The
-launcher adds `_pre-labelled` to the dataset name.
-
-Create Alex's private host key without placing it in shell history:
-
-```bash
-read -rsp "Segments.ai API key: " segments_key
-echo
-(umask 077; printf '%s\n' "$segments_key" > "$HOME/segments_ai_api_key")
-unset segments_key
-chmod 600 "$HOME/segments_ai_api_key"
-```
-
-The API key must be stored at `$HOME/segments_ai_api_key`.
-
-## 3. Check and run
-
-```bash
-cd "$HOME/Run_All"
 ./run_all.sh --check
 
-session="run_all_$(id -un)_$(date -u +%Y%m%dT%H%M%SZ)"
+session="annotation_$(id -un)_$(date -u +%Y%m%dT%H%M%SZ)"
 tmux new-session -d -s "$session" -c "$PWD"
-tmux send-keys -t "$session":0.0 './run_all.sh; rc=$?; echo "Run_All finished with exit code: $rc"; exec bash' C-m
+tmux send-keys -t "$session":0.0 './run_all.sh; rc=$?; echo "Pipeline finished with exit code: $rc"; exec bash' C-m
 tmux attach -t "$session"
 ```
 
@@ -63,5 +33,5 @@ tmux ls
 tmux attach -t SESSION_NAME
 ```
 
-Results and `run_all_logs/<run-id>/summary.tsv` are below `output_root`.
-Normal runs reuse the shared images; do not use `--rebuild`.
+Results and `run_all_logs/<run-id>/summary.tsv` are below the configured output
+directory. A failed bag is logged and the next bag continues.
