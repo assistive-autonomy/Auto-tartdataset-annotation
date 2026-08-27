@@ -1,0 +1,62 @@
+# syntax=docker/dockerfile:1.7
+
+ARG OFFLINE_ADAS_ROS_BASE_IMAGE=offline-adas-ros-jazzy:local
+FROM ${OFFLINE_ADAS_ROS_BASE_IMAGE}
+
+ARG OFFLINE_ADAS_SOURCE_REVISION=unknown
+ARG OFFLINE_ADAS_SOURCE_URL=local://offline-adas-MOT
+ARG ASSOCIATION_SOURCE_REVISION=unknown
+ARG ASSOCIATION_SOURCE_URL=local://multi_lidar_cam_association
+
+LABEL org.opencontainers.image.title="Run_All offline-ADAS ROS runtime" \
+      org.opencontainers.image.description="Prebuilt ROS 2 Jazzy bag conversion, association, BEVFusion orchestration, and tracking runtime" \
+      org.opencontainers.image.source="${OFFLINE_ADAS_SOURCE_URL}" \
+      org.opencontainers.image.revision="${OFFLINE_ADAS_SOURCE_REVISION}" \
+      uk.ac.ed.run-all.association.source="${ASSOCIATION_SOURCE_URL}" \
+      uk.ac.ed.run-all.association.revision="${ASSOCIATION_SOURCE_REVISION}" \
+      io.assistive-autonomy.run-all.compat="1"
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+USER root
+
+ENV BEVFUSION_SAMPLE_ROOT=/opt/offline_adas_sample \
+    BEVFUSION_TRACKER_ROOT=/opt/offline_adas/tracking_farhad/python_tracker \
+    RUN_ALL_OFFLINE_ADAS_WS=/opt/offline_adas_ws
+
+# The named assets context is deliberately sparse. It contains only the four
+# ROS packages, tracker runtime, and one portable sample configuration.
+COPY --from=assets /offline/ros2/bevfusion_bag_converter/ /opt/offline_adas_sample/ros2/bevfusion_bag_converter/
+COPY --from=assets /offline/ros2/bevfusion_full_pipeline/ /opt/offline_adas_sample/ros2/bevfusion_full_pipeline/
+COPY --from=assets /offline/ros2/bevfusion_pipeline_runner/ /opt/offline_adas_sample/ros2/bevfusion_pipeline_runner/
+COPY --from=assets /association/ /opt/offline_adas_sample/ros2/multi_lidar_cam_association/
+COPY --from=assets /offline/tracking_farhad/python_tracker/ /opt/offline_adas/tracking_farhad/python_tracker/
+COPY --from=assets /offline/sample_config.yaml /opt/offline_adas_sample/ds3d_lidar_plus_multi_cam_bev_fusion_with_label.yaml
+COPY docker/portable_pipeline_runner.py /opt/offline_adas/portable_pipeline_runner.py
+
+RUN mkdir -p \
+        /opt/offline_adas_sample/bevfusion/model_root \
+        /opt/offline_adas_sample/data \
+        /opt/offline_adas_ws/src \
+    && ln -s /opt/offline_adas_sample/ros2/bevfusion_bag_converter /opt/offline_adas_ws/src/bevfusion_bag_converter \
+    && ln -s /opt/offline_adas_sample/ros2/bevfusion_full_pipeline /opt/offline_adas_ws/src/bevfusion_full_pipeline \
+    && ln -s /opt/offline_adas_sample/ros2/bevfusion_pipeline_runner /opt/offline_adas_ws/src/bevfusion_pipeline_runner \
+    && ln -s /opt/offline_adas_sample/ros2/multi_lidar_cam_association /opt/offline_adas_ws/src/multi_lidar_cam_association \
+    && source /opt/ros/jazzy/setup.bash \
+    && cd /opt/offline_adas_ws \
+    && colcon build \
+        --symlink-install \
+        --packages-select \
+          multi_lidar_cam_association \
+          bevfusion_bag_converter \
+          bevfusion_full_pipeline \
+          bevfusion_pipeline_runner \
+        --cmake-args -DCMAKE_BUILD_TYPE=Release
+
+COPY docker/entrypoints/offline_adas.sh /usr/local/bin/run-all-offline-adas
+RUN chmod 0555 \
+        /opt/offline_adas/portable_pipeline_runner.py \
+        /usr/local/bin/run-all-offline-adas
+
+WORKDIR /opt/offline_adas_sample
+
+ENTRYPOINT ["/usr/local/bin/run-all-offline-adas"]

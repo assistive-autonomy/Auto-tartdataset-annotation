@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1.7
+
+ARG SEGMENTS_UPLOADER_BASE_IMAGE=segment-ai-ros-jazzy:local
+FROM ${SEGMENTS_UPLOADER_BASE_IMAGE}
+
+ARG SEGMENTS_WRAPPER_SOURCE_REVISION=unknown
+ARG SEGMENTS_WRAPPER_SOURCE_URL=local://segment_ai_wrapper
+ARG ASSOCIATION_SOURCE_REVISION=unknown
+ARG ASSOCIATION_SOURCE_URL=local://multi_lidar_cam_association
+ARG RUN_ALL_SOURCE_REVISION=unknown
+
+LABEL org.opencontainers.image.title="Run_All Segments.ai uploader" \
+      org.opencontainers.image.description="Prebuilt association messages and portable multisensor Segments.ai upload runtime" \
+      org.opencontainers.image.source="${SEGMENTS_WRAPPER_SOURCE_URL}" \
+      org.opencontainers.image.revision="${SEGMENTS_WRAPPER_SOURCE_REVISION}" \
+      uk.ac.ed.run-all.association.source="${ASSOCIATION_SOURCE_URL}" \
+      uk.ac.ed.run-all.association.revision="${ASSOCIATION_SOURCE_REVISION}" \
+      uk.ac.ed.run-all.orchestrator.revision="${RUN_ALL_SOURCE_REVISION}" \
+      io.assistive-autonomy.run-all.compat="1"
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+USER root
+
+COPY --from=assets /association/ /opt/segments_ws/src/multi_lidar_cam_association/
+
+RUN source /opt/ros/jazzy/setup.bash \
+    && cd /opt/segments_ws \
+    && colcon build \
+        --symlink-install \
+        --packages-select multi_lidar_cam_association \
+        --cmake-args -DCMAKE_BUILD_TYPE=Release
+
+COPY --from=assets /segments/upload_segments_multisensor.py /opt/segment_ai_wrapper/upload_segments_multisensor.py
+COPY --from=assets /segments/upload_segments_ros2_mcap.py /opt/segment_ai_wrapper/upload_segments_ros2_mcap.py
+COPY --from=assets /segments/lidar_deskew.py /opt/segment_ai_wrapper/lidar_deskew.py
+COPY run_all_helper.py /opt/run_all/run_all_helper.py
+COPY docker/entrypoints/segments_uploader.sh /usr/local/bin/run-all-segments-uploader
+
+RUN chmod 0555 \
+        /opt/segment_ai_wrapper/upload_segments_multisensor.py \
+        /opt/segment_ai_wrapper/upload_segments_ros2_mcap.py \
+        /opt/segment_ai_wrapper/lidar_deskew.py \
+        /opt/run_all/run_all_helper.py \
+        /usr/local/bin/run-all-segments-uploader
+
+WORKDIR /opt/segment_ai_wrapper
+
+ENTRYPOINT ["/usr/local/bin/run-all-segments-uploader"]

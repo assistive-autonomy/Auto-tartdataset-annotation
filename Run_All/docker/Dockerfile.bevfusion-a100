@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1.7
+
+ARG BEVFUSION_A100_BASE_IMAGE=deepstream-triton-bevfusion:9.1-a100
+FROM ${BEVFUSION_A100_BASE_IMAGE}
+
+ARG OFFLINE_ADAS_SOURCE_REVISION=unknown
+ARG OFFLINE_ADAS_SOURCE_URL=local://offline-adas-MOT
+ARG CAMERA_BACKBONE_PLAN_SHA256=9b573370748af958b5a6985da3d4a5ee0fc1bc2d65bf8ad666429e761bd23cb4
+ARG CAMERA_VTRANSFORM_PLAN_SHA256=d6550cdeb910a232bdce111f220b4d456715ec2bd250e183df5e39a8c33419ea
+ARG FUSER_PLAN_SHA256=f615dc54ff8e5619a56cd09bd1064021ab08189b9a63082fd036b57585dc94f5
+ARG HEAD_BBOX_PLAN_SHA256=b717c0b97abe40de58c8c23cd8fd51e78bb685f721f79515a0ef5c5aa38a6d91
+ARG LIDAR_BACKBONE_ONNX_SHA256=e0f8a8f762fc946d1a8194bc086dcc86ee1290647b5efe407aa37fd11ef466f1
+
+LABEL org.opencontainers.image.title="Run_All A100 BEVFusion/Triton runtime" \
+      org.opencontainers.image.description="A100 BEVFusion server with pinned TensorRT plans and Python model backend" \
+      org.opencontainers.image.source="${OFFLINE_ADAS_SOURCE_URL}" \
+      org.opencontainers.image.revision="${OFFLINE_ADAS_SOURCE_REVISION}" \
+      io.assistive-autonomy.run-all.compat="1"
+
+USER root
+
+# Keep the existing A100 binaries intact. Replace the Python backend and add
+# only the five runtime model artifacts; no engine or DeepStream rebuild is
+# performed in this image.
+RUN rm -rf ${WORKSPACE}/python/triton_lmm
+COPY --from=assets /offline/python/ ${WORKSPACE}/python/
+COPY --from=assets /offline/model/build/ ${WORKSPACE}/bevfusion/model_root/model/resnet50int8/build/
+COPY --from=assets /offline/model/lidar.backbone.xyz.onnx ${WORKSPACE}/bevfusion/model_root/model/resnet50int8/lidar.backbone.xyz.onnx
+
+RUN set -eu; \
+    model_root="${WORKSPACE}/bevfusion/model_root/model/resnet50int8"; \
+    printf '%s  %s\n' \
+      "${CAMERA_BACKBONE_PLAN_SHA256}" "${model_root}/build/camera.backbone.plan" \
+      "${CAMERA_VTRANSFORM_PLAN_SHA256}" "${model_root}/build/camera.vtransform.plan" \
+      "${FUSER_PLAN_SHA256}" "${model_root}/build/fuser.plan" \
+      "${HEAD_BBOX_PLAN_SHA256}" "${model_root}/build/head.bbox.plan" \
+      "${LIDAR_BACKBONE_ONNX_SHA256}" "${model_root}/lidar.backbone.xyz.onnx" \
+      | sha256sum -c -
+
+ENV BEVFUSION_MODEL=${WORKSPACE}/bevfusion/model_root/model/resnet50int8 \
+    BEVFUSION_PRECISION=int8 \
+    PYTHONPATH=${WORKSPACE}/python:${WORKSPACE}/bevfusion/Lidar_AI_Solution/CUDA-BEVFusion/build
+
+WORKDIR ${WORKSPACE}/python

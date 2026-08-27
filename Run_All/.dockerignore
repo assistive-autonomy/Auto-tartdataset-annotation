@@ -1,0 +1,4 @@
+**
+!run_all_helper.py
+!docker/
+!docker/**

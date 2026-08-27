@@ -1,0 +1,33 @@
+# syntax=docker/dockerfile:1.7
+
+ARG DOCKER_CLI_IMAGE=docker:27-cli
+FROM ${DOCKER_CLI_IMAGE}
+
+ARG RUN_ALL_SOURCE_REVISION=unknown
+ARG RUN_ALL_SOURCE_URL=local://Run_All
+
+LABEL org.opencontainers.image.title="Run_All orchestrator" \
+      org.opencontainers.image.description="Portable controller for the containerized automatic-annotation and Segments.ai workflow" \
+      org.opencontainers.image.source="${RUN_ALL_SOURCE_URL}" \
+      org.opencontainers.image.revision="${RUN_ALL_SOURCE_REVISION}" \
+      io.assistive-autonomy.run-all.compat="1"
+
+RUN apk add --no-cache \
+        bash \
+        ca-certificates \
+        coreutils \
+        findutils \
+        python3 \
+        py3-yaml \
+        util-linux
+
+COPY run_all_helper.py /opt/run_all/run_all_helper.py
+COPY docker/run_all_container.sh /opt/run_all/run_all_container.sh
+
+RUN chmod 0555 \
+        /opt/run_all/run_all_helper.py \
+        /opt/run_all/run_all_container.sh
+
+WORKDIR /run_all
+
+ENTRYPOINT ["/opt/run_all/run_all_container.sh"]

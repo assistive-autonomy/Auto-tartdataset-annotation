@@ -1,0 +1,22 @@
+# syntax=docker/dockerfile:1.7
+
+ARG FAST_LIO_BASE_IMAGE=fast-lio2-headless-humble:local
+FROM ${FAST_LIO_BASE_IMAGE}
+
+ARG FAST_LIO_SOURCE_REVISION=unknown
+ARG FAST_LIO_BASE_IMAGE_ID=unknown
+
+LABEL org.opencontainers.image.title="Run_All FAST_LIO runtime" \
+      org.opencontainers.image.description="UID-neutral wrapper for the self-contained FAST_LIO headless image" \
+      org.opencontainers.image.revision="${FAST_LIO_SOURCE_REVISION}" \
+      uk.ac.ed.run-all.base-image-id="${FAST_LIO_BASE_IMAGE_ID}" \
+      io.assistive-autonomy.run-all.compat="1"
+
+USER root
+
+# The launcher supplies the caller's numeric UID/GID. Headless mode disables
+# PCD/log output, but these existing scratch paths must still be traversable by
+# an arbitrary EIDF user.
+RUN chmod 1777 /data/Log /data/PCD /output /work
+
+USER ros

@@ -1,0 +1,17 @@
+# Python/test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local credentials and machine-specific overrides
+segments_ai_api_key
+*.local.env
+.env
+
+# Runtime state, staging, and logs
+.segments_upload_state/
+.segments_upload_work/
+.run_all_state/
+.run_all_runtime/
+run_all_logs/
+*.log
