@@ -20,7 +20,7 @@ five shared Docker images:
 On the EIDF A100 VM, build the image set once from the validated working tree:
 
 ```bash
-cd /path/to/Auto-tartdataset-annotation/Run_All
+cd /path/to/Auto-tartdataset-annotation
 ./build_images.sh
 ```
 
@@ -31,7 +31,7 @@ runtime image. All users of the same Docker daemon can reuse these images.
 
 ## Run as any Docker-group user
 
-Copy this `Run_All` folder to a shared location, then each user needs only:
+Clone or copy this repository to a shared location, then each user needs only:
 
 1. Edit `bags_lists.txt` and its `output_root`.
 2. Edit `segments_upload.yaml` for their organization/dataset.
