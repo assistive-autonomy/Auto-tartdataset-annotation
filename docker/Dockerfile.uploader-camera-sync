@@ -1,0 +1,15 @@
+# syntax=docker/dockerfile:1.7
+ARG UPLOADER_BASE=run-all-segments-uploader:local
+FROM ${UPLOADER_BASE}
+ARG CAMERA_SYNC_REVISION
+LABEL io.assistive-autonomy.camera-motion="fastlio_camera_scan_phase_v1" \
+      io.assistive-autonomy.camera-sync.revision="${CAMERA_SYNC_REVISION}"
+USER root
+COPY upload_segments_multisensor.py upload_segments_ros2_mcap.py lidar_deskew.py camera_motion.py repair_camera_geometry.py /opt/segment_ai_wrapper/
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN --mount=type=bind,source=test,target=/tests \
+    source /opt/ros/jazzy/setup.bash \
+    && source /opt/segments_ws/install/setup.bash \
+    && cd /opt/segment_ai_wrapper \
+    && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="/opt/segment_ai_wrapper:${PYTHONPATH:-}" /opt/segments-venv/bin/python -m unittest discover -s /tests -v \
+    && chmod 0555 /opt/segment_ai_wrapper/*.py

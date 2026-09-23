@@ -46,7 +46,7 @@ readonly REQUESTED_OUTPUT_ROOT="${RUN_ALL_OUTPUT_ROOT:-}"
 readonly FAST_LIO_IMAGE="${RUN_ALL_FAST_LIO_IMAGE:-run-all-fast-lio:local}"
 readonly OFFLINE_ADAS_IMAGE="${RUN_ALL_OFFLINE_ADAS_IMAGE:-run-all-offline-adas-ros-jazzy:local}"
 readonly BEVFUSION_IMAGE="${RUN_ALL_BEVFUSION_IMAGE:-run-all-bevfusion-a100:local}"
-readonly SEGMENTS_IMAGE="${RUN_ALL_SEGMENTS_IMAGE:-run-all-segments-uploader:local}"
+readonly SEGMENTS_IMAGE="${RUN_ALL_SEGMENTS_IMAGE:-run-all-segments-uploader:camera-sync-v1}"
 readonly FAST_LIO_CONFIG=/opt/fast_lio_ws/src/FAST_LIO/config/top_autoware_front_imu.yaml
 readonly RUN_INSTANCE="${HOSTNAME:-run-all}-$$"
 

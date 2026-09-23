@@ -368,6 +368,8 @@ exit 0
             calls = docker_log.read_text(encoding="utf-8")
             self.assertNotIn(" build ", f" {calls} ")
             self.assertIn("image inspect run-all-orchestrator:local", calls)
+            self.assertIn("image inspect run-all-segments-uploader:camera-sync-v1", calls)
+            self.assertIn("RUN_ALL_SEGMENTS_IMAGE=run-all-segments-uploader:camera-sync-v1", calls)
             self.assertIn("target=/run/config/bags_lists.txt,readonly", calls)
             self.assertIn("target=/run/config/segments_upload.yaml,readonly", calls)
             self.assertIn("target=/run/secrets/segments_ai_api_key,readonly", calls)
