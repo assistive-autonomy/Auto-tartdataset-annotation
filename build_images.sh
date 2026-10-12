@@ -53,7 +53,7 @@ readonly ORCHESTRATOR_IMAGE="${RUN_ALL_ORCHESTRATOR_IMAGE:-run-all-orchestrator:
 readonly FAST_LIO_IMAGE="${RUN_ALL_FAST_LIO_IMAGE:-run-all-fast-lio:local}"
 readonly OFFLINE_ADAS_IMAGE="${RUN_ALL_OFFLINE_ADAS_IMAGE:-run-all-offline-adas-ros-jazzy:local}"
 readonly BEVFUSION_IMAGE="${RUN_ALL_BEVFUSION_IMAGE:-run-all-bevfusion-a100:local}"
-readonly SEGMENTS_IMAGE="${RUN_ALL_SEGMENTS_IMAGE:-run-all-segments-uploader:camera-sync-v1}"
+readonly SEGMENTS_IMAGE="${RUN_ALL_SEGMENTS_IMAGE:-run-all-segments-uploader:motion-guard-v1}"
 
 for command_name in cp cut docker find git mkdir mktemp realpath sha256sum sort xargs; do
   command -v "${command_name}" >/dev/null 2>&1 || fail "required command is unavailable: ${command_name}"
@@ -77,6 +77,7 @@ required_files=(
   "${SEGMENTS_ROOT}/lidar_deskew.py"
   "${SEGMENTS_ROOT}/camera_motion.py"
   "${SEGMENTS_ROOT}/repair_camera_geometry.py"
+  "${SEGMENTS_ROOT}/trajectory_quality.py"
 )
 for file in "${required_files[@]}"; do
   [[ -f "${file}" && -r "${file}" ]] || fail "required source asset is unreadable: ${file}"
@@ -137,6 +138,7 @@ cp -a -- "${SEGMENTS_ROOT}/upload_segments_multisensor.py" \
   "${SEGMENTS_ROOT}/lidar_deskew.py" \
   "${SEGMENTS_ROOT}/camera_motion.py" \
   "${SEGMENTS_ROOT}/repair_camera_geometry.py" \
+  "${SEGMENTS_ROOT}/trajectory_quality.py" \
   "${ASSETS}/segments/"
 
 for relative in "${model_files[@]}"; do

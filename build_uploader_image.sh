@@ -5,7 +5,7 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 WORKSPACES_ROOT=${RUN_ALL_WORKSPACES_ROOT:-$(dirname -- "${SCRIPT_DIR}")}
 SOURCE_ROOT=${RUN_ALL_SEGMENTS_SOURCE_ROOT:-${WORKSPACES_ROOT}/segment_ai_wrapper}
 BASE_IMAGE=${RUN_ALL_UPLOADER_PATCH_BASE:-run-all-segments-uploader:local}
-TARGET_IMAGE=${RUN_ALL_SEGMENTS_IMAGE:-run-all-segments-uploader:camera-sync-v1}
+TARGET_IMAGE=${RUN_ALL_SEGMENTS_IMAGE:-run-all-segments-uploader:motion-guard-v1}
 if (( $# )); then
   echo 'Usage: ./build_uploader_image.sh (maintainer only; builds the uploader only)' >&2
   exit 2
@@ -17,7 +17,7 @@ base_id=$(docker image inspect --format '{{.Id}}' "${BASE_IMAGE}")
 }
 staging=$(mktemp -d)
 trap 'find "${staging}" -depth -delete' EXIT
-files=(upload_segments_multisensor.py upload_segments_ros2_mcap.py lidar_deskew.py camera_motion.py repair_camera_geometry.py)
+files=(upload_segments_multisensor.py upload_segments_ros2_mcap.py lidar_deskew.py camera_motion.py repair_camera_geometry.py trajectory_quality.py)
 for file in "${files[@]}"; do
   cp -- "${SOURCE_ROOT}/${file}" "${staging}/${file}"
 done

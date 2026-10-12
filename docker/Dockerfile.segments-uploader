@@ -35,6 +35,7 @@ COPY --from=assets /segments/upload_segments_ros2_mcap.py /opt/segment_ai_wrappe
 COPY --from=assets /segments/lidar_deskew.py /opt/segment_ai_wrapper/lidar_deskew.py
 COPY --from=assets /segments/camera_motion.py /opt/segment_ai_wrapper/camera_motion.py
 COPY --from=assets /segments/repair_camera_geometry.py /opt/segment_ai_wrapper/repair_camera_geometry.py
+COPY --from=assets /segments/trajectory_quality.py /opt/segment_ai_wrapper/trajectory_quality.py
 COPY run_all_helper.py /opt/run_all/run_all_helper.py
 COPY docker/entrypoints/segments_uploader.sh /usr/local/bin/run-all-segments-uploader
 
@@ -44,6 +45,7 @@ RUN chmod 0555 \
         /opt/segment_ai_wrapper/lidar_deskew.py \
         /opt/segment_ai_wrapper/camera_motion.py \
         /opt/segment_ai_wrapper/repair_camera_geometry.py \
+        /opt/segment_ai_wrapper/trajectory_quality.py \
         /opt/run_all/run_all_helper.py \
         /usr/local/bin/run-all-segments-uploader
 

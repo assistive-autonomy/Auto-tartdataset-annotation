@@ -68,9 +68,10 @@ values):
 Results, logs, and `run_all_logs/<run-id>/summary.tsv` are below the selected
 output directory.
 
-Camera overlays use the motion-aware uploader image
-`run-all-segments-uploader:camera-sync-v1`. Existing clones can select it with
-`RUN_ALL_SEGMENTS_IMAGE=run-all-segments-uploader:camera-sync-v1 ./run_all.sh`.
-Maintainers rebuild **only this image** with `./build_uploader_image.sh`; normal
-users do not build anything. Existing remote samples need an explicit in-place
-camera-geometry repair; rerunning SLAM/BEVFusion/tracking is unnecessary.
+The shared FAST_LIO image supports moving-start initialization. The uploader
+`run-all-segments-uploader:motion-guard-v1` rejects trajectories that strongly
+disagree with recorded IMU motion. Normal users do not build anything.
+
+When replacing results from the old moving-start SLAM, use a **new output
+directory and dataset**. Old bags contain the incorrect trajectory; an upload
+or camera-only repair cannot correct them. Existing remote data is not deleted.
