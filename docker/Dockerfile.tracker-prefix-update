@@ -1,0 +1,14 @@
+# syntax=docker/dockerfile:1.7
+# Maintainer-only Python update. Keep ROS, A100 models and TensorRT untouched.
+ARG TRACKER_BASE=run-all-offline-adas-ros-jazzy:local
+FROM ${TRACKER_BASE}
+USER root
+ARG TRACKER_REVISION=unknown
+LABEL io.assistive-autonomy.tracker.cleanup="confirmed_uncontested_pedestrian_prefix_v1" \
+      io.assistive-autonomy.tracker.revision="${TRACKER_REVISION}"
+COPY tracker.py /opt/offline_adas/tracking_farhad/python_tracker/tracking_farhad/tracker.py
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN --mount=type=bind,source=test,target=/tests \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONPATH="/opt/offline_adas/tracking_farhad/python_tracker:${PYTHONPATH:-}" \
+    python3 -m unittest discover -s /tests -p 'test_static_pedestrian_prefix.py' -v
