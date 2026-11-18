@@ -5,7 +5,7 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 WORKSPACES_ROOT=${RUN_ALL_WORKSPACES_ROOT:-$(dirname -- "${SCRIPT_DIR}")}
 SOURCE_ROOT=${RUN_ALL_TRACKER_SOURCE_ROOT:-${WORKSPACES_ROOT}/offline-adas-MOT/tracking_farhad/python_tracker}
 BASE_IMAGE=${RUN_ALL_TRACKER_PATCH_BASE:-run-all-offline-adas-ros-jazzy:local}
-TARGET_IMAGE=${RUN_ALL_TRACKER_PATCH_IMAGE:-run-all-offline-adas-ros-jazzy:pedestrian-prefix-v1}
+TARGET_IMAGE=${RUN_ALL_TRACKER_PATCH_IMAGE:-run-all-offline-adas-ros-jazzy:candidate}
 if (( $# )); then
   echo 'Usage: ./build_tracker_image.sh (maintainer only; Python tracker update)' >&2
   exit 2

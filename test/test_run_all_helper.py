@@ -368,8 +368,8 @@ exit 0
             calls = docker_log.read_text(encoding="utf-8")
             self.assertNotIn(" build ", f" {calls} ")
             self.assertIn("image inspect run-all-orchestrator:local", calls)
-            self.assertIn("image inspect run-all-segments-uploader:motion-guard-v1", calls)
-            self.assertIn("RUN_ALL_SEGMENTS_IMAGE=run-all-segments-uploader:motion-guard-v1", calls)
+            self.assertIn("image inspect run-all-segments-uploader:local", calls)
+            self.assertIn("RUN_ALL_SEGMENTS_IMAGE=run-all-segments-uploader:local", calls)
             self.assertIn("target=/run/config/bags_lists.txt,readonly", calls)
             self.assertIn("target=/run/config/segments_upload.yaml,readonly", calls)
             self.assertIn("target=/run/secrets/segments_ai_api_key,readonly", calls)
@@ -512,6 +512,40 @@ exit 0
             self.assertNotIn(" pull ", f" {calls} ")
             self.assertNotIn(" run ", f" {calls} ")
             self.assertEqual(calls.count("image inspect"), 5)
+
+
+class TestStableImageTags(unittest.TestCase):
+    def test_uploader_uses_one_stable_tag_in_every_launcher(self) -> None:
+        source = Path(__file__).resolve().parents[1]
+        for name in ("run_all.sh", "setup.sh", "build_images.sh", "docker/run_all_container.sh"):
+            with self.subTest(name=name):
+                self.assertIn(
+                    "RUN_ALL_SEGMENTS_IMAGE:-run-all-segments-uploader:local",
+                    (source / name).read_text(encoding="utf-8"),
+                )
+
+    def test_fastlio_rewrap_keeps_the_validated_executable(self) -> None:
+        source = Path(__file__).resolve().parents[1]
+        self.assertIn(
+            "RUN_ALL_FAST_LIO_BASE_IMAGE:-run-all-fast-lio:local",
+            (source / "build_images.sh").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "ARG FAST_LIO_BASE_IMAGE=run-all-fast-lio:local",
+            (source / "docker/Dockerfile.fast-lio").read_text(encoding="utf-8"),
+        )
+
+    def test_patch_builds_do_not_overwrite_the_stable_images(self) -> None:
+        source = Path(__file__).resolve().parents[1]
+        for name, image in (
+            ("build_uploader_image.sh", "run-all-segments-uploader"),
+            ("build_tracker_image.sh", "run-all-offline-adas-ros-jazzy"),
+        ):
+            with self.subTest(name=name):
+                script = (source / name).read_text(encoding="utf-8")
+                self.assertIn(f"{image}:local", script)
+                self.assertIn(f"{image}:candidate", script)
+                self.assertIn('[[ "${TARGET_IMAGE}" != "${BASE_IMAGE}" ]]', script)
 
 
 if __name__ == "__main__":

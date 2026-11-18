@@ -18,6 +18,8 @@ cd Auto-tartdataset-annotation
 `$HOME/segments_ai_api_key`, prompting only when the key is missing. It never
 builds, rebuilds, or downloads images.
 
+The five runtime images each use one stable `:local` tag shared by both pipelines.
+
 ## Prepare each batch
 
 Edit `bags_lists.txt`. Put one absolute input MCAP path on each line, in the
@@ -69,9 +71,12 @@ Results, logs, and `run_all_logs/<run-id>/summary.tsv` are below the selected
 output directory.
 
 The shared FAST_LIO image supports moving-start initialization. The uploader
-`run-all-segments-uploader:motion-guard-v1` rejects trajectories that strongly
+`run-all-segments-uploader:local` rejects trajectories that strongly
 disagree with recorded IMU motion. Normal users do not build anything.
 
 When replacing results from the old moving-start SLAM, use a **new output
 directory and dataset**. Old bags contain the incorrect trajectory; an upload
 or camera-only repair cannot correct them. Existing remote data is not deleted.
+
+Maintainer-only uploader/tracker patch builds produce `:candidate` images for
+validation; they do not replace the shared stable `:local` images automatically.

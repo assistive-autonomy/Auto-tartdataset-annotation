@@ -44,7 +44,8 @@ readonly OFFLINE_ADAS_ROOT="${WORKSPACES_ROOT}/offline-adas-MOT"
 readonly ASSOCIATION_ROOT="${WORKSPACES_ROOT}/multi_lidar_cam_association"
 readonly SEGMENTS_ROOT="${WORKSPACES_ROOT}/segment_ai_wrapper"
 
-readonly FAST_LIO_BASE_IMAGE="${RUN_ALL_FAST_LIO_BASE_IMAGE:-fast-lio2-headless-humble:local}"
+# Preserve the validated moving-start executable when rewrapping FAST_LIO.
+readonly FAST_LIO_BASE_IMAGE="${RUN_ALL_FAST_LIO_BASE_IMAGE:-run-all-fast-lio:local}"
 readonly ROS_BASE_IMAGE="${RUN_ALL_ROS_BASE_IMAGE:-offline-adas-ros-jazzy:local}"
 readonly BEVFUSION_BASE_IMAGE="${RUN_ALL_BEVFUSION_BASE_IMAGE:-deepstream-triton-bevfusion:9.1-a100}"
 readonly SEGMENTS_BASE_IMAGE="${RUN_ALL_SEGMENTS_BASE_IMAGE:-segment-ai-ros-jazzy:local}"
@@ -53,7 +54,7 @@ readonly ORCHESTRATOR_IMAGE="${RUN_ALL_ORCHESTRATOR_IMAGE:-run-all-orchestrator:
 readonly FAST_LIO_IMAGE="${RUN_ALL_FAST_LIO_IMAGE:-run-all-fast-lio:local}"
 readonly OFFLINE_ADAS_IMAGE="${RUN_ALL_OFFLINE_ADAS_IMAGE:-run-all-offline-adas-ros-jazzy:local}"
 readonly BEVFUSION_IMAGE="${RUN_ALL_BEVFUSION_IMAGE:-run-all-bevfusion-a100:local}"
-readonly SEGMENTS_IMAGE="${RUN_ALL_SEGMENTS_IMAGE:-run-all-segments-uploader:motion-guard-v1}"
+readonly SEGMENTS_IMAGE="${RUN_ALL_SEGMENTS_IMAGE:-run-all-segments-uploader:local}"
 
 for command_name in cp cut docker find git mkdir mktemp realpath sha256sum sort xargs; do
   command -v "${command_name}" >/dev/null 2>&1 || fail "required command is unavailable: ${command_name}"

@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Maintainer-only code update; leaves all existing image tags untouched.
+# Maintainer-only candidate build; leaves the stable :local image untouched.
 set -Eeuo pipefail
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 WORKSPACES_ROOT=${RUN_ALL_WORKSPACES_ROOT:-$(dirname -- "${SCRIPT_DIR}")}
 SOURCE_ROOT=${RUN_ALL_SEGMENTS_SOURCE_ROOT:-${WORKSPACES_ROOT}/segment_ai_wrapper}
 BASE_IMAGE=${RUN_ALL_UPLOADER_PATCH_BASE:-run-all-segments-uploader:local}
-TARGET_IMAGE=${RUN_ALL_SEGMENTS_IMAGE:-run-all-segments-uploader:motion-guard-v1}
+TARGET_IMAGE=${RUN_ALL_SEGMENTS_IMAGE:-run-all-segments-uploader:candidate}
 if (( $# )); then
   echo 'Usage: ./build_uploader_image.sh (maintainer only; builds the uploader only)' >&2
   exit 2
 fi
 base_id=$(docker image inspect --format '{{.Id}}' "${BASE_IMAGE}")
 [[ "${TARGET_IMAGE}" != "${BASE_IMAGE}" ]] || {
-  echo 'Refusing to replace the legacy image used by pinned raw-upload clients.' >&2
+  echo 'Use a separate candidate tag before validating and deploying this update.' >&2
   exit 1
 }
 staging=$(mktemp -d)
@@ -33,4 +33,4 @@ docker build --pull=false --network=none --provenance=false \
   echo 'Base image changed during build; do not deploy this candidate.' >&2
   exit 1
 }
-echo "Built ${TARGET_IMAGE}; legacy uploader and all processing images preserved."
+echo "Built ${TARGET_IMAGE}; stable uploader and all processing images preserved."

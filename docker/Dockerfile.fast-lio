@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-ARG FAST_LIO_BASE_IMAGE=fast-lio2-headless-humble:local
+ARG FAST_LIO_BASE_IMAGE=run-all-fast-lio:local
 FROM ${FAST_LIO_BASE_IMAGE}
 
 ARG FAST_LIO_SOURCE_REVISION=unknown
